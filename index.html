@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login Survei</title>
+<link rel="icon" href="logostupa.png" type="image/png">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+    --primary:#5146f2;
+    --primary-dark:#4037d7;
+    --white:#ffffff;
+    --glass:rgba(255,255,255,.25);
+    --glass-border:rgba(255,255,255,.55);
+}
+*{
+    box-sizing:border-box;
+}
+html{
+    min-height:100%;
+    overflow-y:auto;
+}
+body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:28px;
+    font-family:'Nunito',Arial,sans-serif;
+    color:white;
+    overflow-y:auto;
+    overflow-x:hidden;
+    background:
+    linear-gradient(
+        135deg,
+        rgba(40,87,122,.75),
+        rgba(66,66,66,.62)
+    ),
+    /* Menambahkan center top agar jika ada objek di atas tidak mudah terpotong */
+    url("bg.png") center top/cover no-repeat; 
+}
+/* blur background */
+body::before{
+    content:"";
+    position:fixed;
+    inset:-20px;
+    z-index:-2;
+    background:
+    linear-gradient(
+        135deg,
+        rgba(50,104,141,.55),
+        rgba(203,181,134,.45)
+    ),
+    url("bg.png") center top/cover no-repeat;
+    filter:blur(4px);
+    transform:scale(1.05);
+}
+body::after{
+    content:"";
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.15); /* Sedikit digelapkan agar form lebih menonjol */
+    z-index:-1;
+}
+/* BOX LOGIN */
+.login-card{
+    width:min(100%,540px);
+    padding:38px 40px 40px;
+    border-radius:30px;
+    background:var(--glass);
+    border:1px solid var(--glass-border);
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+    box-shadow:
+    0 25px 55px rgba(0,0,0,.32);
+}
+/* LOGO */
+.brand{
+    text-align:center;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    margin-bottom:35px;
+}
+.logo-wrap{
+    width:110px;
+    height:110px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin-bottom:18px;
+    border-radius:22px;
+    background: rgba(255,255,255,.25);
+    border: 1px solid rgba(255,255,255,.5);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 12px 28px rgba(0,0,0,.15);
+}
+.logo-wrap img{
+    width:92px;
+    height:92px;
+    object-fit:contain;
+}
+/* JUDUL */
+.brand h1{
+    margin:0;
+    font-size:clamp(26px,5vw,38px);
+    line-height:1.2;
+    font-weight:900;
+    text-shadow: 0 4px 14px rgba(0,0,0,.4);
+}
+.brand h1 span{
+    display:block;
+}
+.subtitle{
+    margin-top:12px;
+    font-size:17px;
+    font-weight:700;
+    color: #F8FAFC;
+    /* PERBAIKAN: Shadow agar tulisan "Silakan masuk..." jelas terbaca */
+    text-shadow: 0 2px 5px rgba(0,0,0,0.7); 
+}
+/* FORM */
+.form-group{
+    margin-bottom:22px;
+}
+label{
+    display:block;
+    margin-bottom:8px;
+    font-size:17px;
+    font-weight:800;
+    /* PERBAIKAN: Shadow agar tulisan "Login sebagai" jelas terbaca */
+    text-shadow: 0 2px 5px rgba(0,0,0,0.7);
+}
+.input-wrap{
+    position:relative;
+}
+
+/* PERBAIKAN UTAMA: Kolom Input & Select */
+select,
+input{
+    width:100%;
+    min-height:60px;
+    padding-left:20px;
+    padding-right:55px; 
+    border-radius:14px;
+    border: 2px solid rgba(255,255,255,.8);
+    /* Dibuat hampir putih solid agar kontras tinggi */
+    background: rgba(255,255,255,0.95); 
+    /* Teks dalam kolom dibuat gelap/hitam */
+    color: #111827; 
+    font-family:inherit;
+    font-size:18px;
+    font-weight:800;
+    outline:none;
+    transition: all 0.3s ease;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+}
+/* Warna tulisan "Pilih peran..." atau "Masukkan password..." */
+input::placeholder{
+    color: #6B7280; 
+}
+select:invalid {
+    color: #6B7280; /* Warna abu-abu saat "Pilih peran..." dipilih */
+}
+select option{
+    color: #000000;
+    font-weight: 900;
+    background: #ffffff;
+}
+select:focus,
+input:focus{
+    background: #ffffff;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(81,70,242,.2);
+}
+
+/* PERBAIKAN: Styling untuk Icon Mata agar berwarna gelap menyesuaikan form putih */
+.toggle-password {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    color: #6B7280; /* Abu-abu gelap */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.3s;
+}
+.toggle-password:hover {
+    color: #111827; /* Hitam pekat saat disorot */
+}
+
+/* BUTTON */
+.btn-login{
+    width:100%;
+    min-height:64px;
+    border:0;
+    border-radius:14px;
+    background: var(--primary);
+    color:white;
+    font-size:20px;
+    font-weight:900;
+    cursor:pointer;
+    box-shadow: 0 16px 28px rgba(81,70,242,.42);
+    margin-top: 10px;
+    transition: all 0.3s ease;
+}
+.btn-login:hover{
+    background: var(--primary-dark);
+    transform: translateY(-2px);
+}
+.divider{
+    height:1px;
+    margin:26px 0 22px;
+    background: rgba(255,255,255,.3);
+}
+.copyright{
+    text-align:center;
+    font-size:16px;
+    font-weight:800;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+}
+
+/* RESPONSIVE */
+@media(max-width:520px){
+body{
+    padding:18px;
+    align-items:flex-start;
+}
+.login-card{
+    margin-top:20px;
+    padding:30px 24px;
+    border-radius:24px;
+}
+.logo-wrap{ width:95px; height:95px; }
+.logo-wrap img{ width:80px; height:80px; }
+.brand h1{ font-size:27px; }
+select, input{ min-height:55px; font-size:16px; }
+.btn-login{ min-height:56px; font-size:18px; }
+}
+@media(max-height:700px){
+body{ align-items:flex-start; }
+.login-card{ margin-top:15px; margin-bottom:20px; }
+}
+</style>
+</head>
+<body>
+<main class="login-card">
+<section class="brand">
+<div class="logo-wrap">
+<img src="logostupa.png" alt="Logo STUPA SDN 7 Pedungan">
+</div>
+<h1>
+<span>Survei</span>
+<span>Karakter, Minat, &amp; Bakat</span>
+</h1>
+<p class="subtitle">
+Silakan masuk sesuai peran!
+</p>
+</section>
+<form id="loginForm">
+<div class="form-group">
+<label>Login sebagai:</label>
+<div class="input-wrap">
+<select id="role" required>
+<option value="" selected disabled hidden>Pilih peran...</option>
+<option value="murid">Murid</option>
+<option value="guru">Guru</option>
+</select>
+</div>
+</div>
+<div class="form-group">
+<label>Password</label>
+<div class="input-wrap">
+<input type="password" id="password" placeholder="Masukkan password...">
+<span class="toggle-password" id="togglePassword">
+    <svg id="eyeIcon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+    </svg>
+</span>
+</div>
+</div>
+<button class="btn-login">
+↪ Masuk Dashboard
+</button>
+</form>
+<div class="divider"></div>
+<div class="copyright">
+©SDN7Pedungan 2026
+</div>
+</main>
+<script>
+// Logika untuk menampilkan/menyembunyikan password (Icon Mata)
+const togglePassword = document.getElementById('togglePassword');
+const passwordInput = document.getElementById('password');
+
+togglePassword.addEventListener('click', function () {
+    const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+    passwordInput.setAttribute('type', type);
+    
+    // Ganti icon mata terbuka/tertutup
+    if (type === 'password') {
+        this.innerHTML = `
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+        </svg>`;
+    } else {
+        this.innerHTML = `
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+        </svg>`;
+    }
+});
+
+// Logika Ubah Warna Select saat dipilih
+const roleSelect = document.getElementById('role');
+roleSelect.addEventListener('change', function() {
+    this.style.color = '#111827';
+});
+
+
+// ========================================================
+// LOGIKA KEAMANAN PROFESIONAL (BASE64 DATA OBFUSCATION)
+// ========================================================
+
+const loginData = {
+    murid: {
+        kodeRahasia: "TXVyaWQgU1RVUEE=", 
+        tujuan: "survei-murid.html"
+    },
+    guru: {
+        kodeRahasia: "U1RVUEEgSmF5YQ==",
+        tujuan: "dasbor-guru.html"
+    }
+};
+
+document.getElementById("loginForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    let role = document.getElementById("role").value;
+    let password = document.getElementById("password").value.trim();
+
+    if(!role){
+        alert("Silakan pilih Murid atau Guru");
+        return;
+    }
+
+    // Teknik Profesional: Mengubah password yang diketik pengguna 
+    // menjadi sandi Base64 secara real-time (btoa) sebelum dicocokkan.
+    let inputTersamar = btoa(password);
+
+    // Pencocokan dilakukan antar kode sandi, bukan teks biasa.
+    if(inputTersamar === loginData[role].kodeRahasia){
+        sessionStorage.setItem("loginStatus", "true");
+        sessionStorage.setItem("userRole", role);
+        window.location.href = loginData[role].tujuan;
+    } else {
+        alert("Password salah!");
+    }
+});
+</script>
+</body>
+</html>

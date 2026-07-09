@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <script>
+        if(sessionStorage.getItem("loginStatus") !== "true" || sessionStorage.getItem("userRole") !== "guru"){
+            window.location.href="index.html";
+        }
+    </script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dasbor Guru - Analisis Survei</title>
+    <link rel="icon" href="favicon.jpeg" type="image/jpeg">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #4A90E2;
+            --secondary: #50E3C2;
+            --bg: #F4F7F6;
+            --text: #333;
+            --white: #FFF;
+            --danger: #FF6B6B;
+            --warning: #F5A623;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* HEADER & FILTER */
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            background: var(--white);
+            padding: 20px 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .header-text h1 { color: var(--primary); margin: 0 0 5px 0; font-size: 24px; }
+        .header-text p { margin: 0; color: #666; font-size: 14px; }
+
+        .filter-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #E3F2FD;
+            padding: 10px 20px;
+            border-radius: 8px;
+            border-left: 4px solid var(--primary);
+        }
+
+        .filter-box label { font-weight: 700; color: #0D47A1; }
+        .filter-box select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #90CAF9;
+            font-family: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+        }
+
+        /* GRID LAYOUT DASBOR */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-full { grid-column: 1 / -1; } 
+
+        .card h3 {
+            margin-top: 0;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--bg);
+            color: var(--text);
+            font-size: 16px;
+        }
+
+        .chart-container { position: relative; height: 250px; width: 100%; }
+
+        /* BAGIAN D: SUARA MURID */
+        .suara-container {
+            max-height: 250px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-right: 5px;
+        }
+        .suara-box {
+            background: #F3E5F5;
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 4px solid #8E24AA;
+            font-size: 13px;
+        }
+        .suara-box strong { color: #4A148C; display: block; margin-bottom: 4px;}
+        .suara-label { font-size: 11px; font-weight: 700; color: #888; margin-top: 6px; display: block;}
+
+        /* TABEL DETAIL (Rata Tengah Judul, Garis Hitam Tegas) */
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 12px; text-align: left; border: 1px solid #333333; }
+        th { background-color: #f8f9fa; font-weight: 700; color: var(--primary); text-align: center; }
+        tr:hover { background-color: #f1f5f9; }
+
+        .badge { padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; color: white; }
+        .badge.visual { background-color: #4A90E2; }
+        .badge.auditori { background-color: #F5A623; }
+        .badge.kinestetik { background-color: #50E3C2; color: #333; }
+        .badge.campuran { background-color: #9B9B9B; }
+        
+        .loading-text { text-align: center; font-size: 18px; color: #888; padding: 40px; }
+
+        @media (max-width: 768px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .header-container { flex-direction: column; align-items: flex-start; }
+        }
+
+        /* PENGATURAN TAMPILAN SAAT DICETAK (PRINT) */
+        @media print {
+            .filter-box, button, .print-controls { display: none !important; }
+
+            body:not(.cetak-grafik) .chart-container, 
+            body:not(.cetak-grafik) .card:not(.card-full), 
+            body:not(.cetak-grafik) #suaraContainer { display: none !important; }
+            
+            body:not(.cetak-grafik) .dashboard-grid { display: block !important; }
+            body.cetak-grafik .dashboard-grid { display: block !important; }
+            
+            body.cetak-grafik .card {
+                margin-bottom: 20px !important; box-shadow: none !important;
+                border: 1px solid #ccc !important; page-break-inside: avoid; 
+            }
+
+            body { background-color: #FFF !important; padding: 0 !important; color: #000; }
+            .header-container { 
+                box-shadow: none !important; padding: 0 0 15px 0 !important; 
+                border-bottom: 2px solid #000 !important; border-radius: 0 !important; margin-bottom: 20px !important;
+            }
+            .card-full { box-shadow: none !important; padding: 0 !important; border: none !important; margin-top: 20px; }
+            
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border: 1px solid #333333 !important; padding: 10px; color: #000 !important; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <button type="button" onclick="logout()" style="position: fixed; bottom: 20px; right: 20px; z-index: 1000; background-color: #FFEBEE; color: #D32F2F; border: 1px solid #FFCDD2; padding: 10px 18px; border-radius: 25px; font-weight: 800; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.2s ease;" onmouseover="this.style.backgroundColor='#FFCDD2'; this.style.transform='scale(1.05)';" onmouseout="this.style.backgroundColor='#FFEBEE'; this.style.transform='scale(1)';">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        Keluar
+    </button>
+
+    <div class="header-container">
+        <div class="header-text">
+            <h1>📊 Dasbor Analisis Survei Murid</h1>
+            <p>Ringkasan Pemetaan Karakteristik & Kebutuhan Murid</p>
+        </div>
+        <div class="filter-box">
+            <label for="filterKelas">🔎 Tampilkan Data:</label>
+            <select id="filterKelas" onchange="renderDasbor()">
+                <option value="Semua">Semua Kelas</option>
+                <option value="4A">Kelas 4A</option>
+                <option value="4B">Kelas 4B</option>
+                <option value="5A">Kelas 5A</option>
+                <option value="5B">Kelas 5B</option>
+                <option value="5C">Kelas 5C</option>
+                <option value="6A">Kelas 6A</option>
+                <option value="6B">Kelas 6B</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="loadingMsg" class="loading-text">Menyinkronkan data dari server... ⏳</div>
+
+    <div id="dashboardContent" style="display: none;">
+        <div class="dashboard-grid">
+            
+            <div class="card">
+                <h3 style="line-height: 1.3; margin-bottom: 20px;">
+                    A. Gaya Belajar<br>
+                    <span style="font-size: 14px; font-weight: 600; color: #666666;">(Visual, Auditori, Kinestetik)</span>
+                </h3>
+                <div class="chart-container"><canvas id="chartGaya"></canvas></div>
+            </div>
+
+            <div class="card">
+                <h3>B. Tren Minat & Potensi (Top 5)</h3>
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div class="chart-container" style="height: 170px;">
+                        <canvas id="chartMapel"></canvas>
+                    </div>
+                    <div class="chart-container" style="height: 170px;">
+                        <canvas id="chartEkskul"></canvas>
+                    </div>
+                    <div class="chart-container" style="height: 170px;">
+                        <canvas id="chartAlasan"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>C. Analisis Hambatan Belajar</h3>
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="chartHambatan"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>D. Suara Murid (Harapan & Kecemasan)</h3>
+                <div class="suara-container" id="suaraContainer">
+                    </div>
+            </div>
+
+            <div class="card card-full">
+                <div style="border-bottom: 2px solid var(--bg); padding-bottom: 15px; margin-bottom: 15px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                        <h3 style="border: none; padding: 0; margin: 0;">Rincian Data Murid & Profil Individual</h3>
+                        
+                        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                            <label class="print-controls" style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: 800; color: #E65100; background-color: #FFE0B2; padding: 6px 12px; border-radius: 6px; font-size: 13px; margin: 0;">
+                                <input type="checkbox" id="chkGrafik" onchange="terapkanCetakGrafik()"> 📊 Sertakan Grafik Visual
+                            </label>
+                            
+                            <button type="button" onclick="window.print()" style="background-color: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.2s ease;">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v8H6z"></path></svg>
+                                Cetak Laporan
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="print-controls" style="background-color: #E3F2FD; border-left: 4px solid #1976D2; padding: 12px 18px; border-radius: 8px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center;">
+                        <strong style="color: #0D47A1;">⚙️ Pengaturan Kolom Cetak:</strong>
+                        <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                            <input type="checkbox" id="chkCol2" checked onchange="terapkanPengaturanKolom()"> Kelas & Absen
+                        </label>
+                        <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                            <input type="checkbox" id="chkCol3" checked onchange="terapkanPengaturanKolom()"> Gaya Belajar
+                        </label>
+                        <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                            <input type="checkbox" id="chkCol4" checked onchange="terapkanPengaturanKolom()"> Minat & Potensi
+                        </label>
+                        <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                            <input type="checkbox" id="chkCol5" checked onchange="terapkanPengaturanKolom()"> Hambatan
+                        </label>
+                        <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                            <input type="checkbox" id="chkCol6" checked onchange="terapkanPengaturanKolom()"> Suara Murid
+                        </label>
+                    </div>
+                </div>
+
+                <div style="overflow-x: auto;">
+                    <table id="dataTable">
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Nama Lengkap</th>
+                                <th>Kelas (Absen)</th>
+                                <th>Gaya Belajar</th>
+                                <th>Mapel, Ekskul & Alasan</th>
+                                <th>Hambatan<br>(Jml 'Selalu')</th>
+                                <th>Motivasi<br>Kecemasan<br>Harapan</th> 
+                            </tr>
+                        </thead>
+                        <tbody>
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        // KREDENSIAL SUPABASE
+        const supabaseUrl = 'https://sojmmmxsgtjeyeyrxewd.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNvam1tbXhzZ3RqZXlleXJ4ZXdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0ODIxNzEsImV4cCI6MjA5OTA1ODE3MX0.dWOkZGA37y3q0nd1skd9Bd-jO_MM9CcsSivfszkCgCU';
+        const koneksiSupabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+        // VARIABEL GLOBAL INSTANCE GRAFIK
+        let semuaDataMurid = [];
+        let gayaChartInstance = null;
+        let mapelChartInstance = null;
+        let ekskulChartInstance = null;
+        let alasanChartInstance = null;
+        let hambatanChartInstance = null;
+
+        window.addEventListener('DOMContentLoaded', tarikDataDariServer);
+
+        async function tarikDataDariServer() {
+            try {
+                const { data, error } = await koneksiSupabase
+                    .from('survei-karakter')
+                    .select('*')
+                    .order('kelas', { ascending: true })
+                    .order('no_absen', { ascending: true });
+
+                if (error) throw error;
+
+                semuaDataMurid = data; 
+                document.getElementById('loadingMsg').style.display = 'none';
+                document.getElementById('dashboardContent').style.display = 'block';
+
+                renderDasbor();
+            } catch (error) {
+                console.error('Error fetching:', error);
+                document.getElementById('loadingMsg').innerHTML = `❌ Gagal menarik data: ${error.message}`;
+            }
+        }
+
+        function renderDasbor() {
+            const kelasPilihan = document.getElementById('filterKelas').value;
+            
+            const dataTampil = kelasPilihan !== 'Semua' 
+                ? semuaDataMurid.filter(murid => murid.kelas === kelasPilihan) 
+                : semuaDataMurid;
+
+            if(dataTampil.length === 0) {
+                document.querySelector('#dataTable tbody').innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 20px;">Belum ada data murid untuk kelas ini.</td></tr>`;
+                document.getElementById('suaraContainer').innerHTML = '<p style="text-align:center; padding: 20px;">Tidak ada data</p>';
+                updateChartGaya(0,0,0,0);
+                updateChartMapel([], []);
+                updateChartEkskul([], []);
+                updateChartAlasan([], []);
+                updateChartHambatan([], []);
+                return;
+            }
+
+            let tVisual = 0, tAuditori = 0, tKinestetik = 0, tCampuran = 0;
+            let mapelCounter = {};
+            let ekskulCounter = {};
+            let alasanCounter = {};
+            let hambatanCounter = { qC1:0, qC2:0, qC3:0, qC4:0, qC5:0, qC6:0, qC7:0 };
+
+            const hambatanLabel = {
+                qC1: 'Literasi: Teks Panjang', qC2: 'Literasi: Kata Kiasan',
+                qC3: 'Numerasi: Soal Cerita', qC4: 'Numerasi: Bangun Ruang',
+                qC5: 'Fokus/Konsentrasi', qC6: 'Sosial: Takut Salah', qC7: 'Waktu Pengerjaan Lama'
+            };
+
+            let tabelHtml = '';
+            let suaraHtml = '';
+
+            dataTampil.forEach((murid, index) => {
+                const jwb = murid.data_jawaban || {};
+
+                // Analisis Gaya Belajar
+                let v = 0, a = 0, k = 0;
+                [jwb.qA1, jwb.qA2, jwb.qA3, jwb.qA4].forEach(opt => {
+                    if(opt === 'A') v++; else if(opt === 'B') a++; else if(opt === 'C') k++;
+                });
+
+                let gaya = 'Campuran', badge = 'campuran';
+                if (v > a && v > k) { gaya = 'Visual'; badge = 'visual'; tVisual++; }
+                else if (a > v && a > k) { gaya = 'Auditori'; badge = 'auditori'; tAuditori++; }
+                else if (k > v && k > a) { gaya = 'Kinestetik'; badge = 'kinestetik'; tKinestetik++; }
+                else { tCampuran++; }
+
+                // Analisis Minat & Alasan
+                [].concat(jwb.mapel || []).filter(Boolean).forEach(m => { mapelCounter[m] = (mapelCounter[m] || 0) + 1; });
+                [].concat(jwb.ekskul || []).filter(Boolean).forEach(e => { ekskulCounter[e] = (ekskulCounter[e] || 0) + 1; });
+                [].concat(jwb.alasan || []).filter(Boolean).forEach(a => { alasanCounter[a] = (alasanCounter[a] || 0) + 1; });
+
+                // Analisis Hambatan
+                let jmlSelalu = 0;
+                ['qC1','qC2','qC3','qC4','qC5','qC6','qC7'].forEach(kode => {
+                    if(jwb[kode] === 'Selalu') { hambatanCounter[kode]++; jmlSelalu++; }
+                });
+
+                // Menyusun Suara Murid
+                if(jwb.pesan_guru || jwb.harapan || jwb.cemas) {
+                    suaraHtml += `
+                        <div class="suara-box">
+                            <strong>💬 ${murid.nama || 'Tanpa Nama'} (${murid.kelas || '-'})</strong>
+                            <span class="suara-label">Harapan:</span> ${jwb.harapan || '-'}
+                            <span class="suara-label">Kecemasan:</span> ${jwb.cemas || '-'}
+                            <span class="suara-label">Pesan u/ Guru:</span> ${jwb.pesan_guru || '-'}
+                        </div>
+                    `;
+                }
+
+                // Membangun Tabel
+                let listMapel = [].concat(jwb.mapel || []).filter(Boolean);
+                if (jwb.mapel_lain) listMapel.push(jwb.mapel_lain);
+                let teksMapel = listMapel.length > 0 ? listMapel.join(', ') : '-';
+
+                let listEkskul = [].concat(jwb.ekskul || []).filter(Boolean);
+                if (jwb.ekskul_lain) listEkskul.push(jwb.ekskul_lain);
+                let teksEkskul = listEkskul.length > 0 ? listEkskul.join(', ') : '-';
+                
+                let listAlasan = [].concat(jwb.alasan || []).filter(Boolean);
+                if (jwb.alasan_lain) listAlasan.push(jwb.alasan_lain);
+                let teksAlasan = listAlasan.length > 0 ? listAlasan.join(', ') : '-';
+                
+                tabelHtml += `
+                    <tr>
+                        <td style="text-align: center;">${index + 1}</td>
+                        <td><strong>${murid.nama || '-'}</strong></td>
+                        <td style="text-align: center;">${murid.kelas || '-'} (Ab: ${murid.no_absen || '-'})</td>
+                        <td style="text-align: center;"><span class="badge ${badge}">${gaya}</span></td>
+                        <td>
+                            <span style="font-size:12px; color:#8E24AA; font-weight:bold;">📚 ${teksMapel}</span><br>
+                            <span style="font-size:12px; color:#00838F; font-weight:bold;">⚽ ${teksEkskul}</span><br>
+                            <span style="font-size:12px; color:#F5A623; font-weight:bold;">💡 ${teksAlasan}</span>
+                        </td>
+                        <td style="text-align: center; color:var(--danger); font-weight:bold;">${jmlSelalu} Item</td>
+                        <td style="font-size: 12px;">
+                            <strong>M:</strong> ${jwb.harapan || '-'}<br>
+                            <strong>C:</strong> <span style="color: #D32F2F;">${jwb.cemas || '-'}</span><br>
+                            <strong>H:</strong> <span style="color: #1976D2;">${jwb.pesan_guru || '-'}</span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.querySelector('#dataTable tbody').innerHTML = tabelHtml;
+            document.getElementById('suaraContainer').innerHTML = suaraHtml || '<p style="padding: 10px;">Belum ada masukan tersimpan.</p>';
+
+            // Render Grafik
+            updateChartGaya(tVisual, tAuditori, tKinestetik, tCampuran);
+
+            let hambatanArray = Object.keys(hambatanCounter)
+                .map(kode => ({ label: hambatanLabel[kode], count: hambatanCounter[kode] }))
+                .sort((a, b) => b.count - a.count); 
+            updateChartHambatan(hambatanArray.map(i => i.label), hambatanArray.map(i => i.count));
+
+            const kamusMapel = {
+                "Bahasa Indonesia": "BIN", "Pendidikan Pancasila": "PP", "Matematika": "MAT",
+                "Bahasa Inggris": "B.ING", "Bahasa Bali": "B.BALI", "Seni Rupa": "SENI",
+                "IPAS": "IPAS", "Agama": "AGM", "PJOK": "PJOK", "KKA": "KKA"
+            };
+            let sortedMapel = Object.entries(mapelCounter).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            updateChartMapel(sortedMapel.map(item => kamusMapel[item[0]] || item[0]), sortedMapel.map(item => item[1]));
+
+            let sortedEkskul = Object.entries(ekskulCounter).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            updateChartEkskul(sortedEkskul.map(i => i[0]), sortedEkskul.map(i => i[1]));
+            
+            let sortedAlasan = Object.entries(alasanCounter).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            updateChartAlasan(sortedAlasan.map(i => i[0]), sortedAlasan.map(i => i[1]));
+
+            // Terapkan pengaturan kolom setiap kali tabel selesai dirender
+            terapkanPengaturanKolom();
+        }
+
+        // ==========================================
+        // FUNGSI UTILITAS & CHART.JS
+        // ==========================================
+
+        function logout() {
+            sessionStorage.removeItem("loginStatus");
+            sessionStorage.removeItem("userRole");
+            window.location.href="index.html";
+        }
+
+        function terapkanCetakGrafik() {
+            const checkboxGrafik = document.getElementById('chkGrafik');
+            if (checkboxGrafik && checkboxGrafik.checked) {
+                document.body.classList.add('cetak-grafik');
+            } else {
+                document.body.classList.remove('cetak-grafik');
+            }
+        }
+
+        function terapkanPengaturanKolom() {
+            const table = document.getElementById('dataTable');
+            if (!table) return;
+            const rows = table.rows;
+
+            const kolomPengaturan = [
+                { id: 'chkCol2', index: 2 },
+                { id: 'chkCol3', index: 3 },
+                { id: 'chkCol4', index: 4 },
+                { id: 'chkCol5', index: 5 },
+                { id: 'chkCol6', index: 6 }
+            ];
+
+            kolomPengaturan.forEach(col => {
+                const checkbox = document.getElementById(col.id);
+                if (checkbox) {
+                    const harusDisembunyikan = !checkbox.checked;
+                    for (let r = 0; r < rows.length; r++) {
+                        if (rows[r].cells[col.index]) {
+                            rows[r].cells[col.index].style.display = harusDisembunyikan ? 'none' : '';
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChartGaya(v, a, k, c) {
+            const ctx = document.getElementById('chartGaya').getContext('2d');
+            if(gayaChartInstance) gayaChartInstance.destroy();
+            gayaChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Visual', 'Auditori', 'Kinestetik', 'Campuran'],
+                    datasets: [{ data: [v, a, k, c], backgroundColor: ['#4A90E2', '#F5A623', '#50E3C2', '#9B9B9B'], borderWidth: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+            });
+        }
+
+        function updateChartMapel(labels, dataNilai) {
+            const ctx = document.getElementById('chartMapel').getContext('2d');
+            if(mapelChartInstance) mapelChartInstance.destroy();
+            mapelChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{ data: dataNilai, backgroundColor: ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEEAD', '#D4A5A5'].slice(0, labels.length), borderRadius: 4 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: 'Top 5 Mata Pelajaran', color: '#0D47A1' } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+            });
+        }
+
+        function updateChartEkskul(labels, dataNilai) {
+            const ctx = document.getElementById('chartEkskul').getContext('2d');
+            if(ekskulChartInstance) ekskulChartInstance.destroy();
+            ekskulChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{ data: dataNilai, backgroundColor: ['#9B59B6', '#3498DB', '#F1C40F', '#E67E22', '#2ECC71', '#34495E'].slice(0, labels.length), borderRadius: 4 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: 'Top 5 Ekstrakurikuler', color: '#8E24AA' } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+            });
+        }
+
+        function updateChartAlasan(labels, dataNilai) {
+            const ctx = document.getElementById('chartAlasan').getContext('2d');
+            if(alasanChartInstance) alasanChartInstance.destroy();
+            alasanChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{ data: dataNilai, backgroundColor: ['#FFB74D', '#FF8A65', '#BA68C8', '#4DB6AC', '#AED581'].slice(0, labels.length), borderRadius: 4 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: 'Top 5 Alasan Memilih', color: '#E65100' } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+            });
+        }
+
+        function updateChartHambatan(labels, dataNilai) {
+            const ctx = document.getElementById('chartHambatan').getContext('2d');
+            if(hambatanChartInstance) hambatanChartInstance.destroy();
+            hambatanChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{ label: 'Jumlah Murid', data: dataNilai, backgroundColor: ['#EF5350', '#AB47BC', '#5C6BC0', '#29B6F6', '#26A69A', '#D4E157', '#FFA726'].slice(0, labels.length), borderRadius: 4 }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+            });
+        }
+    </script>
+</body>
+</html>
